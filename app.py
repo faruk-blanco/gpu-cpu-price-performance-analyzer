@@ -75,7 +75,7 @@ def render_connor_sidebar(df: pd.DataFrame, filtered: pd.DataFrame, comp_type: s
                 with st.chat_message("assistant"):
                     st.markdown(
                         f"Hola, soy **Connor**. Veo **{len(filtered):,} {comp_type}s** con tus filtros. "
-                        "Pregúntame en USD o en pesos colombianos (COP)."
+                        "Pregúntame lo que necesites."
                     )
             for msg in st.session_state["connor_messages"]:
                 _render_chat_msg(msg)
@@ -124,11 +124,11 @@ def main():
     eficiencia_txt= ", eficiencia energética" if has_tdp else ""
 
     st.markdown(
-        f"Explora la relación **precio-rendimiento**{eficiencia_txt} y la **Frontera de Pareto** "
-        f"sobre **{len(df):,}** componentes reales de PassMark "
-        f"(GPUs **{gpu_year}** · CPUs al **{cpu_date}**). "
-        "El **puntaje (`pts`)** usa *PassMark G3D Mark* en GPUs y *PassMark CPU Mark* en CPUs (**mayor es mejor**)."
-    )
+    f"Compara el **precio y rendimiento**{eficiencia_txt} y descubre qué componentes dominan la **Frontera de Pareto** "
+    f"entre **{len(df):,}** modelos reales de PassMark "
+    f"El **puntaje (`pts`)** viene de *PassMark G3D Mark* para gráficas y *CPU Mark* para procesadores: **mientras más alto, mejor**. (Datos actualizados a {gpu_year})"
+)
+
 
     # --- Sidebar Filters ---
     st.sidebar.header("Filtros")
