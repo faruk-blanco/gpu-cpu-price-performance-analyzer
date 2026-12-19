@@ -1,13 +1,30 @@
+import os
 from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from src.connor import ask_connor, get_usd_cop_rate
 
 st.set_page_config(
-    page_title="Analizador de Precio-Rendimiento de GPUs y CPUs",
+    page_title="Analizador Precio-Rendimiento GPU & CPU",
     page_icon="",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Ensancha la barra lateral en escritorio para leer el chat de Connor con comodidad
+st.markdown(
+    """
+    <style>
+    @media (min-width: 768px) {
+        section[data-testid="stSidebar"] {
+            width: 365px !important;
+        }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 DATA_PATH= Path("data/processed/hardware_metrics.parquet")
@@ -18,8 +35,93 @@ def load_data() -> pd.DataFrame:
     return pd.read_parquet(DATA_PATH)
 
 
+def get_api_key() -> str | None:
+    try:
+        if "GEMINI_API_KEY" in st.secrets:
+            return st.secrets["GEMINI_API_KEY"]
+    except Exception:
+        pass
+    return os.getenv("GEMINI_API_KEY")
+
+
+def _render_chat_msg(msg: dict):
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+        if msg.get("sources"):
+            links= " · ".join(f"[{s['title']}]({s['uri']})" for s in msg["sources"])
+            st.caption(f"Fuentes web: {links}")
+
+
+def render_connor_sidebar(df: pd.DataFrame, filtered: pd.DataFrame, comp_type: str):
+    with st.sidebar:
+        st.divider()
+        st.subheader("Asistente IA — Connor")
+
+        api_key= get_api_key()
+        if not api_key:
+            st.warning(
+                "Agrega `GEMINI_API_KEY = \"TU_CLAVE\"` en `.streamlit/secrets.toml` "
+                "(o en **Settings → Secrets** en Streamlit Cloud)."
+            )
+            return
+
+        if "connor_messages" not in st.session_state:
+            st.session_state["connor_messages"]= []
+
+        col_info, col_clear= st.columns([1.8, 1.0], vertical_alignment="center")
+        col_info.caption(f"**{len(filtered):,} {comp_type}s** visibles")
+        if col_clear.button("Limpiar", use_container_width=True, key="connor_clear"):
+            st.session_state["connor_messages"]= []
+            st.rerun()
+
+        pending_prompt= None
+        if st.button(f"Top 3 {comp_type} valor", use_container_width=True, key="q_top3"):
+            pending_prompt= f"Recomiéndame las 3 mejores {comp_type} calidad-precio de la vista actual y explica por qué."
+        if st.button("Presupuesto de $300 USD", use_container_width=True, key="q_budget"):
+            pending_prompt= f"Tengo un presupuesto máximo de $300 USD. ¿Qué {comp_type} me conviene según los datos actuales?"
+        if st.button("Precios en Colombia (COP)", use_container_width=True, key="q_cop"):
+            pending_prompt= f"Convierte a pesos colombianos (COP) el Top 3 calidad-precio de {comp_type} y dime qué considerar al comprar en Colombia."
+
+        chat_box= st.container(height=340)
+        with chat_box:
+            if not st.session_state["connor_messages"]:
+                with st.chat_message("assistant"):
+                    st.markdown(
+                        f"Hola, soy **Connor**. Veo **{len(filtered):,} {comp_type}s** con tus filtros. "
+                        "Pregúntame en USD o en pesos colombianos (COP)."
+                    )
+            for msg in st.session_state["connor_messages"]:
+                _render_chat_msg(msg)
+
+        user_input= st.chat_input(f"Pregúntale a Connor ({comp_type})...", key="connor_chat_input")
+        prompt= pending_prompt or user_input
+
+        if prompt:
+            user_msg= {"role": "user", "content": prompt}
+            st.session_state["connor_messages"].append(user_msg)
+            with chat_box:
+                _render_chat_msg(user_msg)
+                with st.chat_message("assistant"):
+                    with st.spinner("Analizando..."):
+                        reply, sources= ask_connor(
+                            api_key=api_key,
+                            user_question=prompt,
+                            history=st.session_state["connor_messages"][:-1],
+                            full_df=df,
+                            filtered_df=filtered,
+                            comp_type=comp_type
+                        )
+                    st.markdown(reply)
+                    if sources:
+                        links= " · ".join(f"[{s['title']}]({s['uri']})" for s in sources)
+                        st.caption(f"Fuentes web: {links}")
+            st.session_state["connor_messages"].append(
+                {"role": "assistant", "content": reply, "sources": sources}
+            )
+
+
 def main():
-    st.title("Analizador de Precio-Rendimiento de GPUs y CPUs")
+    st.title("Analizador Precio-Rendimiento GPU & CPU")
 
     if not DATA_PATH.exists():
         st.error(f"No se encontró `{DATA_PATH}`. Ejecuta primero `src/cleaner.py` y `src/metrics.py`.")
@@ -35,11 +137,11 @@ def main():
     eficiencia_txt= ", eficiencia energética" if has_tdp else ""
 
     st.markdown(
-    f"Encuentra los mejores componentes según su relación **calidad-precio**{eficiencia_txt} "
-    f"entre **{len(df):,}** opciones reales de PassMark (GPUs hasta el **{gpu_year}** · CPUs hasta el **{cpu_date}**). "
-    "Usamos los puntajes (`pts`) de *G3D Mark* y *CPU Mark* para medir el rendimiento: **a mayor puntaje, mejor**."
-)
-
+        f"Explora la relación **precio-rendimiento**{eficiencia_txt} y la **Frontera de Pareto** "
+        f"sobre **{len(df):,}** componentes reales de PassMark "
+        f"(GPUs **{gpu_year}** · CPUs al **{cpu_date}**). "
+        "El **puntaje (`pts`)** usa *PassMark G3D Mark* en GPUs y *PassMark CPU Mark* en CPUs (**mayor es mejor**)."
+    )
 
     # --- Sidebar Filters ---
     st.sidebar.header("Filtros")
@@ -200,6 +302,9 @@ def main():
         use_container_width=True,
         hide_index=True
     )
+
+    # --- Asistente IA: Connor en la barra lateral ---
+    render_connor_sidebar(df, filtered, comp_type)
 
 
 if __name__ == "__main__":
