@@ -13,19 +13,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Ensancha la barra lateral en escritorio para leer el chat de Connor con comodidad
-st.markdown(
-    """
-    <style>
-    @media (min-width: 768px) {
-        section[data-testid="stSidebar"] {
-            width: 365px !important;
-        }
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
 DATA_PATH= Path("data/processed/hardware_metrics.parquet")
 
