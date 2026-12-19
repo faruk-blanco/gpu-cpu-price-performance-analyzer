@@ -74,10 +74,11 @@ def clean_gpus() -> pd.DataFrame:
     out= out.dropna(subset=["price_usd", "score"])
     out= out[(out["price_usd"] > 0) & (out["score"] > 0)]
 
-    # Imputa TDP nulo con la mediana por marca
-    out["tdp_watts"]= out["tdp_watts"].fillna(
-        out.groupby("brand")["tdp_watts"].transform("median")
-    )
+    # Imputa TDP nulo con la mediana por marca (solo si existen datos de TDP)
+    if out["tdp_watts"].notna().any():
+        out["tdp_watts"]= out["tdp_watts"].fillna(
+            out.groupby("brand")["tdp_watts"].transform("median")
+        )
     out= out.drop_duplicates(subset=["name"])
     return out
 
@@ -85,14 +86,21 @@ def clean_gpus() -> pd.DataFrame:
 def clean_cpus() -> pd.DataFrame:
     df= pd.read_csv(RAW_DIR / "data_cleaned.csv")
 
+    cpu_mark= (
+        pd.to_numeric(df["cpuMark"], errors="coerce")
+        if "cpuMark" in df.columns
+        else pd.Series(np.nan, index=df.index)
+    )
+    has_cpu_mark= cpu_mark.notna().any()
+    score_series= cpu_mark if has_cpu_mark else pd.to_numeric(df["rank"], errors="coerce")
+
     out= pd.DataFrame({
         "component_type": "CPU",
         "name": df["name"].astype(str).str.strip(),
         "brand": df["name"].apply(lambda x: detect_brand(x, "CPU")),
         "category": df["category"].fillna("Unknown").astype(str),
         "price_usd": pd.to_numeric(df["price"], errors="coerce"),
-        # En este dataset 'rank' es inverso (menor es mejor), así que convertimos a puntaje positivo
-        "score": pd.to_numeric(df["rank"], errors="coerce"),
+        "score": score_series,
         "tdp_watts": pd.to_numeric(df["tdp"], errors="coerce"),
         "vram_gb": np.nan,
         "date": df["date"].astype(str),
@@ -102,13 +110,15 @@ def clean_cpus() -> pd.DataFrame:
     out= out.dropna(subset=["price_usd", "score"])
     out= out[(out["price_usd"] > 0) & (out["score"] > 0)]
 
-    # Invierte rank a un puntaje de rendimiento intuitivo (mayor es mejor)
-    max_rank= out["score"].max()
-    out["score"]= (max_rank + 1) - out["score"]
+    # Solo invierte el puntaje si no venía cpuMark (cuando se usa 'rank', menor es mejor)
+    if not has_cpu_mark:
+        max_rank= out["score"].max()
+        out["score"]= (max_rank + 1) - out["score"]
 
-    out["tdp_watts"]= out["tdp_watts"].fillna(
-        out.groupby("brand")["tdp_watts"].transform("median")
-    )
+    if out["tdp_watts"].notna().any():
+        out["tdp_watts"]= out["tdp_watts"].fillna(
+            out.groupby("brand")["tdp_watts"].transform("median")
+        )
     out= out.drop_duplicates(subset=["name"])
     return out
 
