@@ -34,8 +34,9 @@ BRAND_COLORS= {
     "AMD": "#ED1C24",     # Rojo AMD
     "Intel": "#0071C5",   # Azul Intel
     "Other": "#808080",   # Gris
-    "Others": "#808080",  # Gris 
+    "Others": "#808080",  # Gris
 }
+
 
 @st.cache_data
 def load_data() -> pd.DataFrame:
@@ -166,6 +167,20 @@ def main():
                 ~subset["name"].str.contains(r"\[(?:Dual|Quad|Tri) CPU\]", case=False, na=False, regex=True)
             ]
 
+        hide_server_old= st.sidebar.checkbox(
+            "Ocultar servidor y gamas antiguas (Xeon, EPYC, Pentium, Celeron, Core 2)",
+            value=True
+        )
+        if hide_server_old:
+            subset= subset[
+                ~subset["name"].str.contains(
+                    r"\b(?:Xeon|EPYC|Pentium|Celeron|Atom|Core\s*2|Core2|Itanium)\b",
+                    case=False,
+                    na=False,
+                    regex=True
+                )
+            ]
+
     available_brands= sorted(subset["brand"].dropna().unique())
     selected_brands= st.sidebar.multiselect(
         "Marca",
@@ -186,6 +201,19 @@ def main():
     if subset.empty:
         st.warning("No hay componentes que coincidan con los filtros seleccionados.")
         return
+
+    score_min= st.sidebar.number_input(
+        "Puntaje mínimo (pts)",
+        min_value=0.0,
+        value=0.0,
+        step=100.0,
+        key=f"score_min_{comp_type}"
+    )
+    if score_min > 0:
+        subset= subset[subset["score"] >= score_min]
+        if subset.empty:
+            st.warning("No hay componentes por encima de ese puntaje mínimo.")
+            return
 
     min_p= float(subset["price_usd"].min())
     max_p= float(subset["price_usd"].max())

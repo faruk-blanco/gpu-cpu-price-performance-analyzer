@@ -85,10 +85,17 @@ def parse_cputable(url: str, score_keywords: tuple[str, ...]) -> pd.DataFrame:
 
 def parse_chartlist(url: str) -> pd.DataFrame:
     soup= get_soup(url)
+    # Prioriza #mark .chartlist para no mezclar pestañas secundarias si existen en la misma página
+    items= soup.select("#mark .chartlist li")
+    source_tag= "#mark .chartlist"
+    if not items:
+        items= soup.select(".chartlist li")
+        source_tag= ".chartlist"
+
     rows= []
-    for li in soup.select(".chartlist li"):
+    for li in items:
         name_el= li.select_one(".prdname")
-        score_el= li.select_one(".mark-neww")
+        score_el= li.select_one(".mark-neww") or li.select_one(".count")
         price_el= li.select_one(".price-neww")
         if not (name_el and score_el and price_el):
             continue
@@ -99,17 +106,26 @@ def parse_chartlist(url: str) -> pd.DataFrame:
             rows.append({"name": name, "score_raw": score, "price": price})
 
     df= pd.DataFrame(rows)
-    print(f"  -> {len(df)} filas válidas desde .chartlist ({url.split('/')[-1]})")
+    page= url.split("/")[-1]
+    if not df.empty and "cpubenchmark.net" in url:
+        amd_n= df["name"].str.contains(r"AMD|Ryzen|Athlon|Threadripper|EPYC|FX-", case=False, na=False).sum()
+        ryz_n= df["name"].str.contains("Ryzen", case=False, na=False).sum()
+        print(
+            f"  -> {len(df):4d} filas ({page}, {source_tag}) | "
+            f"AMD={amd_n:3d} (Ryzen={ryz_n:3d}) | score={df['score_raw'].min():.0f}-{df['score_raw'].max():.0f}"
+        )
+    else:
+        print(f"  -> {len(df)} filas válidas desde {source_tag} ({page})")
     return df
 
 
-def merge_sources(df_value: pd.DataFrame, df_list: pd.DataFrame) -> pd.DataFrame:
-    frames= [d for d in (df_value, df_list) if not d.empty]
+def merge_sources(*dataframes: pd.DataFrame) -> pd.DataFrame:
+    frames= [d for d in dataframes if d is not None and not d.empty]
     if not frames:
         return pd.DataFrame()
     combined= pd.concat(frames, ignore_index=True)
     combined["name_key"]= combined["name"].str.strip().str.lower()
-    # Prioriza el registro de las listas Value si el modelo aparece en ambas páginas
+    # Prioriza el orden en que se pasan las fuentes
     combined= combined.drop_duplicates(subset=["name_key"], keep="first").drop(columns=["name_key"])
     return combined.reset_index(drop=True)
 
@@ -143,12 +159,26 @@ def update_gpus():
 
 def update_cpus():
     print("Descargando CPUs actualizadas de PassMark...")
-    df_val= parse_chartlist("https://www.cpubenchmark.net/cpu_value_available.html")
-    df_list= parse_cputable(
-        "https://www.cpubenchmark.net/cpu_list.php",
-        score_keywords=("cpu mark", "passmark", "mark")
-    )
-    merged= merge_sources(df_val, df_list)
+    cpu_urls= [
+        "https://www.cpubenchmark.net/cpu_value_available.html",
+        "https://www.cpubenchmark.net/high_end_cpus.html",
+        "https://www.cpubenchmark.net/mid_range_cpus.html",
+        "https://www.cpubenchmark.net/midlow_range_cpus.html",
+        "https://www.cpubenchmark.net/low_end_cpus.html",
+        "https://www.cpubenchmark.net/desktop.html",
+        "https://www.cpubenchmark.net/server.html",
+        # Al final para no pisar precios actuales con históricos
+        "https://www.cpubenchmark.net/cpu_value_alltime.html",
+    ]
+    frames= []
+    for url in cpu_urls:
+        try:
+            frames.append(parse_chartlist(url))
+        except Exception as e:
+            print(f"  [aviso] Error descargando {url.split('/')[-1]}: {e}")
+
+    # Se omite cpu_list.php porque su HTML estático solo devuelve CPUs Intel (0 AMD)
+    merged= merge_sources(*frames)
     if merged.empty:
         raise RuntimeError("No se obtuvieron CPUs válidas. No se sobrescribió data_cleaned.csv.")
 
@@ -179,7 +209,10 @@ def update_cpus():
     })
     out_path= RAW_DIR / "data_cleaned.csv"
     out.to_csv(out_path, index=False)
-    print(f"OK -> {len(out)} CPUs guardadas en {out_path}\n")
+    amd_n= name_clean.str.contains(r"AMD|Ryzen|Athlon|Threadripper|EPYC|FX-", case=False, na=False).sum()
+    intel_n= name_clean.str.contains(r"Intel|Core|Xeon|Pentium|Celeron", case=False, na=False).sum()
+    ryzen_n= name_clean.str.contains("Ryzen", case=False, na=False).sum()
+    print(f"OK -> {len(out)} CPUs guardadas en {out_path} (Intel={intel_n}, AMD={amd_n}, Ryzen={ryzen_n})\n")
 
 
 if __name__ == "__main__":
