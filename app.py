@@ -15,6 +15,42 @@ st.set_page_config(
 st.markdown(
     """
     <style>
+      /* AMD */
+      span[data-baseweb="tag"][title^="AMD"] {
+        background-color: #ED1C24 !important;
+        color: #FFFFFF !important;
+      }
+      /* Intel */
+      span[data-baseweb="tag"][title^="Intel"] {
+        background-color: #0071C5 !important;
+        color: #FFFFFF !important;
+      }
+      /* NVIDIA */
+      span[data-baseweb="tag"][title^="NVIDIA"] {
+        background-color: #76B900 !important;
+        color: #000000 !important;
+      }
+      /* Other */
+      span[data-baseweb="tag"][title^="Other"] {
+        background-color: #6B7280 !important;
+        color: #FFFFFF !important;
+      }
+      /* Asegura que el texto y la 'x' hereden el color correcto */
+      span[data-baseweb="tag"][title^="NVIDIA"] svg {
+        fill: #000000 !important;
+      }
+      span[data-baseweb="tag"][title^="AMD"] svg,
+      span[data-baseweb="tag"][title^="Intel"] svg,
+      span[data-baseweb="tag"][title^="Other"] svg {
+        fill: #FFFFFF !important;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+st.markdown(
+    """
+    <style>
       /* Reduce márgenes superiores para ganar espacio vertical */
       .block-container {
         padding-top: 1.5rem;
