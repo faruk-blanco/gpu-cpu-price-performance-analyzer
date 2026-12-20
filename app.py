@@ -8,7 +8,7 @@ from src.connor import ask_connor, get_usd_cop_rate
 
 st.set_page_config(
     page_title="Analizador Precio-Rendimiento GPU & CPU",
-    page_icon="",
+    page_icon="assets/cpu_icon.png",
     layout="wide",
     initial_sidebar_state="expanded"
 )
