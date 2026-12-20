@@ -201,7 +201,7 @@ def _format_row(row, trm_rate: float | None= None) -> str:
     price= float(row["price_usd"])
     price_txt= f"${price:,.2f} USD"
     if trm_rate:
-        price_txt+= f" (~${price * trm_rate:,.0f} COP)"
+        price_txt+= f" (aprox. ${price * trm_rate:,.0f} COP)"
 
     parts= [
         f"{row['name']} ({row['component_type']})",
@@ -493,6 +493,7 @@ def ask_connor(
             text, finish_reason= _extract_response_details(response)
             if not text:
                 continue
+            text= text.replace("~", "aprox. ")
 
             sources= _extract_grounding_sources(response) if search_flag else []
             if "MAX_TOKENS" in finish_reason:
