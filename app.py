@@ -230,14 +230,6 @@ def render_connor_sidebar(df: pd.DataFrame, filtered: pd.DataFrame, comp_type: s
             st.session_state["connor_messages"]= []
             st.rerun()
 
-        pending_prompt= None
-        if st.button(f"Top 3 {comp_type} valor", use_container_width=True, key="q_top3"):
-            pending_prompt= f"Recomiéndame las 3 mejores {comp_type} calidad-precio de la vista actual y explica por qué."
-        if st.button("Presupuesto de $300 USD", use_container_width=True, key="q_budget"):
-            pending_prompt= f"Tengo un presupuesto máximo de $300 USD. ¿Qué {comp_type} me conviene según los datos actuales?"
-        if st.button("Precios en Colombia (COP)", use_container_width=True, key="q_cop"):
-            pending_prompt= f"Convierte a pesos colombianos (COP) el Top 3 calidad-precio de {comp_type} y dime qué considerar al comprar en Colombia."
-
         chat_box= st.container(height=340)
         with chat_box:
             if not st.session_state["connor_messages"]:
@@ -249,8 +241,7 @@ def render_connor_sidebar(df: pd.DataFrame, filtered: pd.DataFrame, comp_type: s
             for msg in st.session_state["connor_messages"]:
                 _render_chat_msg(msg)
 
-        user_input= st.chat_input(f"Pregúntale a Connor ({comp_type})...", key="connor_chat_input")
-        prompt= pending_prompt or user_input
+        prompt= st.chat_input(f"Pregúntale a Connor ({comp_type})...", key="connor_chat_input")
 
         if prompt:
             user_msg= {"role": "user", "content": prompt}
@@ -478,21 +469,18 @@ def main():
     st.plotly_chart(fig_bar, use_container_width=True)
 
     # --- Tabla de datos ---
-    st.subheader("Detalle de componentes")
-    if not has_tdp_view:
-        st.caption("La fuente actual de PassMark no incluye TDP, por lo que `tdp_watts` y `perf_per_watt` se ocultan automáticamente.")
+    with st.expander("Ver tabla detallada de componentes", expanded=False):
+        display_cols= [
+            "name", "brand", "price_usd", "score",
+            "perf_per_dollar", "tdp_watts", "perf_per_watt", "is_pareto"
+        ]
+        display_cols= [c for c in display_cols if c in filtered.columns and filtered[c].notna().any()]
 
-    display_cols= [
-        "name", "brand", "price_usd", "score",
-        "perf_per_dollar", "tdp_watts", "perf_per_watt", "is_pareto"
-    ]
-    display_cols= [c for c in display_cols if c in filtered.columns and filtered[c].notna().any()]
-
-    st.dataframe(
-        filtered[display_cols].sort_values("perf_per_dollar", ascending=False),
-        use_container_width=True,
-        hide_index=True
-    )
+        st.dataframe(
+            filtered[display_cols].sort_values("perf_per_dollar", ascending=False),
+            use_container_width=True,
+            hide_index=True
+        )
 
     # --- Asistente IA: Connor en la barra lateral ---
     render_connor_sidebar(df, filtered, comp_type)
