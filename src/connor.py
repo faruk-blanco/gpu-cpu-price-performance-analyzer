@@ -48,6 +48,9 @@ CONNOR_SYSTEM_PROMPT= (
     "- Si un componente tiene 'Outlier precio', advierte que suele estar inflado por falta de stock o reventa.\n"
     "- Si aparece '[Dual/Quad/Tri CPU]', aclara que es hardware de servidor multi-CPU.\n"
     "- Nunca inventes consumo (TDP) si no está en los datos."
+    "- Si piden armar un PC completo, enfócate en el combo GPU + CPU con datos "
+    "verificados de PassMark y solo sugiere valores generales (sin buscar precios "
+    "por pieza en la web) para RAM, fuente y almacenamiento.\n"
 )
 
 
@@ -426,7 +429,8 @@ def _call_gemini(client: genai.Client, model: str, contents: list, use_search: b
     cfg_kwargs= {
         "system_instruction": CONNOR_SYSTEM_PROMPT,
         "temperature": 0.3,
-        "max_output_tokens": MAX_OUTPUT_TOKENS,
+        "max_output_tokens": 2500 if use_search else MAX_OUTPUT_TOKENS,
+        "http_options": types.HttpOptions(timeout=20000),  # 20s máx (en milisegundos)
     }
     if use_search:
         cfg_kwargs["tools"]= [types.Tool(google_search=types.GoogleSearch())]
