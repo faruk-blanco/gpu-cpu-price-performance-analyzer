@@ -39,8 +39,21 @@ BRAND_COLORS= {
 
 
 @st.cache_data
-def load_data() -> pd.DataFrame:
+def load_data(file_mtime: float, file_size: int) -> pd.DataFrame:
     return pd.read_parquet(DATA_PATH)
+
+
+def compute_pareto_mask(frame: pd.DataFrame) -> pd.Series:
+    if frame.empty:
+        return pd.Series(dtype=bool, index=frame.index)
+    ordered= frame.sort_values(["price_usd", "score"], ascending=[True, False])
+    best_score= -float("inf")
+    pareto_idx= []
+    for idx, row in ordered.iterrows():
+        if row["score"] > best_score:
+            pareto_idx.append(idx)
+            best_score= row["score"]
+    return pd.Series(frame.index.isin(pareto_idx), index=frame.index)
 
 
 def get_api_key() -> str | None:
@@ -139,12 +152,11 @@ def main():
         st.error(f"No se encontró `{DATA_PATH}`. Ejecuta primero `src/cleaner.py` y `src/metrics.py`.")
         return
 
-    df= load_data()
+    stat= DATA_PATH.stat()
+    df= load_data(stat.st_mtime, stat.st_size)
 
     gpu_dates= df.loc[df["component_type"] == "GPU", "date"].dropna()
-    cpu_dates= df.loc[df["component_type"] == "CPU", "date"].dropna()
     gpu_year= str(gpu_dates.max())[:4] if not gpu_dates.empty else "N/D"
-    cpu_date= str(cpu_dates.max())[:10] if not cpu_dates.empty else "N/D"
     has_tdp= "tdp_watts" in df.columns and df["tdp_watts"].notna().any()
     eficiencia_txt= ", eficiencia energética" if has_tdp else ""
 
@@ -195,8 +207,6 @@ def main():
         subset= subset[~subset["is_price_outlier"]]
 
     only_pareto= st.sidebar.checkbox("Mostrar solo Frontera de Pareto", value=False)
-    if only_pareto:
-        subset= subset[subset["is_pareto"]]
 
     if subset.empty:
         st.warning("No hay componentes que coincidan con los filtros seleccionados.")
@@ -206,7 +216,7 @@ def main():
         "Puntaje mínimo (pts)",
         min_value=0.0,
         value=0.0,
-        step=100.0,
+        step=1000.0,
         key=f"score_min_{comp_type}"
     )
     if score_min > 0:
@@ -243,6 +253,15 @@ def main():
     if filtered.empty:
         st.warning("Ajusta el rango de precio para ver resultados.")
         return
+
+    # Recalcula la Frontera de Pareto sobre la vista filtrada actual
+    filtered["is_pareto"]= compute_pareto_mask(filtered)
+
+    if only_pareto:
+        filtered= filtered[filtered["is_pareto"]].copy()
+        if filtered.empty:
+            st.warning("No hay componentes en la Frontera de Pareto con estos filtros.")
+            return
 
     has_tdp_view= "tdp_watts" in filtered.columns and filtered["tdp_watts"].notna().any()
 
