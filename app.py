@@ -12,6 +12,47 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+st.markdown(
+    """
+    <style>
+      /* Reduce márgenes superiores para ganar espacio vertical */
+      .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 2rem;
+        max-width: 100%;
+      }
+
+      /* Asegura que los mensajes largos o URLs no rompan el ancho */
+      [data-testid="stChatMessageContent"] {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      /* Pantallas medianas / laptops bajitas (ej. 1366x768) */
+      @media (max-height: 820px) {
+        .block-container {
+          padding-top: 0.8rem;
+          padding-bottom: 1rem;
+        }
+        [data-testid="stChatMessage"] {
+          padding: 0.5rem 0.6rem;
+        }
+      }
+
+      /* Pantallas angostas / tablets y celulares */
+      @media (max-width: 768px) {
+        .block-container {
+          padding-left: 0.75rem;
+          padding-right: 0.75rem;
+        }
+        [data-testid="stChatMessageContent"] {
+          font-size: 0.92rem;
+        }
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 # Permite arrastrar la barra lateral libremente y ampliar su tope máximo
 st.markdown(
