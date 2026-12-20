@@ -7,7 +7,7 @@ import streamlit as st
 from src.connor import ask_connor, get_usd_cop_rate
 
 st.set_page_config(
-    page_title="GPU & CPU Price-Performance Analyzer",
+    page_title="Analizador Precio-Rendimiento GPU & CPU",
     page_icon="",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -132,7 +132,7 @@ def render_connor_sidebar(df: pd.DataFrame, filtered: pd.DataFrame, comp_type: s
 
 
 def main():
-    st.title("GPU & CPU Price-Performance Analyzer")
+    st.title("Analizador Precio-Rendimiento GPU & CPU")
 
     if not DATA_PATH.exists():
         st.error(f"No se encontró `{DATA_PATH}`. Ejecuta primero `src/cleaner.py` y `src/metrics.py`.")
@@ -150,7 +150,7 @@ def main():
     st.markdown(
         f"Explora la relación **precio-rendimiento**{eficiencia_txt} y la **Frontera de Pareto** "
         f"sobre **{len(df):,}** componentes reales de PassMark "
-        f"(GPUs **{gpu_year}** · CPUs al **{cpu_date}**). "
+        f"(datos actualizados a {gpu_year}). "
         "El **puntaje (`pts`)** usa *PassMark G3D Mark* en GPUs y *PassMark CPU Mark* en CPUs (**mayor es mejor**)."
     )
 
