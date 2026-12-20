@@ -7,15 +7,35 @@ import streamlit as st
 from src.connor import ask_connor, get_usd_cop_rate
 
 st.set_page_config(
-    page_title="Analizador Precio-Rendimiento GPU & CPU",
+    page_title="GPU & CPU Price-Performance Analyzer",
     page_icon="",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
+# Permite arrastrar la barra lateral libremente y ampliar su tope máximo
+st.markdown(
+    """
+    <style>
+    @media (min-width: 768px) {
+        section[data-testid="stSidebar"][aria-expanded="true"] {
+            max-width: 700px !important;
+        }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 DATA_PATH= Path("data/processed/hardware_metrics.parquet")
 
+BRAND_COLORS= {
+    "NVIDIA": "#76B900",  # Verde NVIDIA
+    "AMD": "#ED1C24",     # Rojo AMD
+    "Intel": "#0071C5",   # Azul Intel
+    "Other": "#808080",   # Gris
+    "Others": "#808080",  # Gris 
+}
 
 @st.cache_data
 def load_data() -> pd.DataFrame:
@@ -43,6 +63,10 @@ def render_connor_sidebar(df: pd.DataFrame, filtered: pd.DataFrame, comp_type: s
     with st.sidebar:
         st.divider()
         st.subheader("Asistente IA — Connor")
+
+        trm_rate, _= get_usd_cop_rate()
+        if trm_rate:
+            st.caption(f"TRM actual: **${trm_rate:,.0f} COP**")
 
         api_key= get_api_key()
         if not api_key:
@@ -75,7 +99,7 @@ def render_connor_sidebar(df: pd.DataFrame, filtered: pd.DataFrame, comp_type: s
                 with st.chat_message("assistant"):
                     st.markdown(
                         f"Hola, soy **Connor**. Veo **{len(filtered):,} {comp_type}s** con tus filtros. "
-                        "Pregúntame lo que necesites."
+                        "Pregúntame en USD o en pesos colombianos (COP)."
                     )
             for msg in st.session_state["connor_messages"]:
                 _render_chat_msg(msg)
@@ -108,7 +132,7 @@ def render_connor_sidebar(df: pd.DataFrame, filtered: pd.DataFrame, comp_type: s
 
 
 def main():
-    st.title("Analizador Precio-Rendimiento GPU & CPU")
+    st.title("GPU & CPU Price-Performance Analyzer")
 
     if not DATA_PATH.exists():
         st.error(f"No se encontró `{DATA_PATH}`. Ejecuta primero `src/cleaner.py` y `src/metrics.py`.")
@@ -124,11 +148,11 @@ def main():
     eficiencia_txt= ", eficiencia energética" if has_tdp else ""
 
     st.markdown(
-    f"Compara el **precio y rendimiento**{eficiencia_txt} y descubre qué componentes dominan la **Frontera de Pareto** "
-    f"entre **{len(df):,}** modelos reales de PassMark "
-    f"El **puntaje (`pts`)** viene de *PassMark G3D Mark* para gráficas y *CPU Mark* para procesadores: **mientras más alto, mejor**. (Datos actualizados a {gpu_year})"
-)
-
+        f"Explora la relación **precio-rendimiento**{eficiencia_txt} y la **Frontera de Pareto** "
+        f"sobre **{len(df):,}** componentes reales de PassMark "
+        f"(GPUs **{gpu_year}** · CPUs al **{cpu_date}**). "
+        "El **puntaje (`pts`)** usa *PassMark G3D Mark* en GPUs y *PassMark CPU Mark* en CPUs (**mayor es mejor**)."
+    )
 
     # --- Sidebar Filters ---
     st.sidebar.header("Filtros")
@@ -235,6 +259,7 @@ def main():
         x="price_usd",
         y="score",
         color="brand",
+        color_discrete_map=BRAND_COLORS,
         custom_data=scatter_custom,
         labels={"price_usd": "Precio (USD)", "score": "Puntaje de rendimiento", "brand": "Marca"},
         height=500
@@ -266,6 +291,7 @@ def main():
         x="perf_per_dollar",
         y="name",
         color="brand",
+        color_discrete_map=BRAND_COLORS,
         orientation="h",
         hover_data={"price_usd": ":$.2f", "score": ":,.0f"},
         labels={"perf_per_dollar": "Puntos por dólar", "name": "Componente", "brand": "Marca"},
