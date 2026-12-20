@@ -15,33 +15,35 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-      /* AMD */
-      span[data-baseweb="tag"][title^="AMD"] {
+      /* AMD (1.ª etiqueta) */
+      div[data-testid="stMultiSelect"] span[data-baseweb="tag"]:nth-of-type(1) {
         background-color: #ED1C24 !important;
         color: #FFFFFF !important;
       }
-      /* Intel */
-      span[data-baseweb="tag"][title^="Intel"] {
+      /* Intel (2.ª etiqueta) */
+      div[data-testid="stMultiSelect"] span[data-baseweb="tag"]:nth-of-type(2) {
         background-color: #0071C5 !important;
         color: #FFFFFF !important;
       }
-      /* NVIDIA */
-      span[data-baseweb="tag"][title^="NVIDIA"] {
+      /* NVIDIA (3.ª etiqueta) */
+      div[data-testid="stMultiSelect"] span[data-baseweb="tag"]:nth-of-type(3) {
         background-color: #76B900 !important;
         color: #000000 !important;
       }
-      /* Other */
-      span[data-baseweb="tag"][title^="Other"] {
+      /* Other (4.ª etiqueta) */
+      div[data-testid="stMultiSelect"] span[data-baseweb="tag"]:nth-of-type(4) {
         background-color: #6B7280 !important;
         color: #FFFFFF !important;
       }
-      /* Asegura que el texto y la 'x' hereden el color correcto */
-      span[data-baseweb="tag"][title^="NVIDIA"] svg {
+
+      /* Color de la 'x' en NVIDIA */
+      div[data-testid="stMultiSelect"] span[data-baseweb="tag"]:nth-of-type(3) svg {
         fill: #000000 !important;
       }
-      span[data-baseweb="tag"][title^="AMD"] svg,
-      span[data-baseweb="tag"][title^="Intel"] svg,
-      span[data-baseweb="tag"][title^="Other"] svg {
+      /* Color de la 'x' en AMD, Intel y Other */
+      div[data-testid="stMultiSelect"] span[data-baseweb="tag"]:nth-of-type(1) svg,
+      div[data-testid="stMultiSelect"] span[data-baseweb="tag"]:nth-of-type(2) svg,
+      div[data-testid="stMultiSelect"] span[data-baseweb="tag"]:nth-of-type(4) svg {
         fill: #FFFFFF !important;
       }
     </style>
@@ -51,38 +53,90 @@ st.markdown(
 st.markdown(
     """
     <style>
-      /* Reduce márgenes superiores para ganar espacio vertical */
+      /* --- Base global fluida --- */
       .block-container {
         padding-top: 1.5rem;
-        padding-bottom: 2rem;
+        padding-bottom: 2.5rem;
+        padding-left: clamp(0.75rem, 2.5vw, 2.5rem);
+        padding-right: clamp(0.75rem, 2.5vw, 2.5rem);
         max-width: 100%;
       }
 
-      /* Asegura que los mensajes largos o URLs no rompan el ancho */
-      [data-testid="stChatMessageContent"] {
+      /* Evita desbordamientos horizontales por textos largos o URLs */
+      [data-testid="stChatMessageContent"],
+      [data-testid="stMarkdownContainer"] {
         overflow-wrap: anywhere;
         word-break: break-word;
       }
 
-      /* Pantallas medianas / laptops bajitas (ej. 1366x768) */
+      /* Tablas y gráficas siempre dentro del ancho disponible */
+      [data-testid="stDataFrame"],
+      [data-testid="stPlotlyChart"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: auto;
+      }
+
+      /* Etiquetas de filtros (ej. Marca) se ajustan en varias líneas si falta espacio */
+      div[data-baseweb="select"] > div {
+        flex-wrap: wrap;
+      }
+
+      /* --- Laptops bajitas (ej. 1366x768) --- */
       @media (max-height: 820px) {
         .block-container {
-          padding-top: 0.8rem;
-          padding-bottom: 1rem;
+          padding-top: 0.9rem;
+          padding-bottom: 1.2rem;
         }
         [data-testid="stChatMessage"] {
-          padding: 0.5rem 0.6rem;
+          padding: 0.55rem 0.7rem;
+        }
+        [data-testid="stMetric"] {
+          padding: 0.4rem 0.6rem;
         }
       }
 
-      /* Pantallas angostas / tablets y celulares */
+      /* --- Tablets y pantallas medianas (<= 1024px) --- */
+      @media (max-width: 1024px) {
+        /* Hace que las tarjetas de métricas y columnas respiren mejor */
+        [data-testid="stHorizontalBlock"] {
+          flex-wrap: wrap;
+          gap: 0.75rem;
+        }
+        [data-testid="stHorizontalBlock"] > [data-testid="column"],
+        [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+          min-width: 240px;
+          flex: 1 1 240px;
+        }
+        /* Títulos escalables */
+        h1 { font-size: clamp(1.4rem, 3.2vw, 2rem) !important; }
+        h2 { font-size: clamp(1.2rem, 2.6vw, 1.5rem) !important; }
+        h3 { font-size: clamp(1.05rem, 2.2vw, 1.25rem) !important; }
+      }
+
+      /* --- Celulares (<= 768px) --- */
       @media (max-width: 768px) {
         .block-container {
-          padding-left: 0.75rem;
-          padding-right: 0.75rem;
+          padding-top: 0.75rem;
+          padding-left: 0.65rem;
+          padding-right: 0.65rem;
+        }
+        /* Apila las columnas verticalmente */
+        [data-testid="stHorizontalBlock"] > [data-testid="column"],
+        [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+          min-width: 100% !important;
+          flex: 1 1 100% !important;
+        }
+        /* Pestañas con scroll horizontal limpio en móvil */
+        [data-testid="stTabs"] [role="tablist"] {
+          overflow-x: auto;
+          flex-wrap: nowrap;
         }
         [data-testid="stChatMessageContent"] {
           font-size: 0.92rem;
+        }
+        [data-testid="stMetricValue"] {
+          font-size: 1.35rem !important;
         }
       }
     </style>
